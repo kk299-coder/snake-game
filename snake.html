@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>经典贪吃蛇</title>
+    <style>
+        /* 页面整体样式：黑色背景，居中显示 */
+        body {
+            background-color: #222;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Microsoft YaHei', sans-serif;
+            overflow: hidden; /* 防止按方向键时页面滚动 */
+        }
+
+        /* 游戏标题和分数栏 */
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin: 0 0 10px 0;
+            color: #4CAF50;
+            text-shadow: 0 0 10px rgba(76, 175, 80, 0.5);
+        }
+
+        #scoreBox {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        #score {
+            color: #FF5252;
+        }
+
+        /* 画布样式：纯黑背景，带边框和发光效果 */
+        canvas {
+            background-color: #000;
+            border: 2px solid #555;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            border-radius: 5px;
+        }
+
+        /* 操作提示 */
+        .controls {
+            margin-top: 20px;
+            color: #aaa;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>贪吃蛇</h1>
+        <div id="scoreBox">得分: <span id="score">0</span></div>
+    </div>
+
+    <!-- 游戏主画布 -->
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div class="controls">
+        按 <strong>方向键</strong> 或 <strong>W/A/S/D</strong> 控制移动，按 <strong>空格键</strong> 重新开始
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+
+        // 游戏网格设置
+        const gridSize = 20; // 每个方块占据 20x20 像素
+        const tileCount = canvas.width / gridSize; // 画布宽高被分为 20 个格子
+
+        // 游戏状态变量
+        let snake;
+        let food;
+        let dx;
+        let dy;
+        let score;
+        let changingDirection;
+        let gameEnded;
+        let gameLoopTimeout;
+
+        // 初始化/重置游戏
+        function resetGame() {
+            snake = [
+                {x: 10, y: 10} // 蛇初始位置在画布中心
+            ];
+            dx = 0; // 初始处于静止状态
+            dy = 0;
+            score = 0;
+            changingDirection = false;
+            gameEnded = false;
+            scoreElement.innerHTML = score;
+            
+            generateFood();
+            clearTimeout(gameLoopTimeout);
+            main();
+        }
+
+        // 游戏主循环
+        function main() {
+            if (hasGameEnded()) {
+                showGameOver();
+                return;
+            }
+
+            changingDirection = false;
+            // 控制蛇的移动速度 (这里是 100 毫秒一帧)
+            gameLoopTimeout = setTimeout(function() {
+                clearCanvas();
+                drawFood();
+                advanceSnake();
+                drawSnake();
+                main();
+            }, 100);
+        }
+
+        // 清空画布
+        function clearCanvas() {
+            ctx.fillStyle = 'black';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // 绘制蛇身
+        function drawSnake() {
+            // 蛇头颜色稍亮，身体颜色稍暗
+            snake.forEach((part, index) => {
+                ctx.fillStyle = index === 0 ? '#4CAF50' : '#388E3C';
+                ctx.strokeStyle = '#1B5E20';
+                // 绘制方块
+                ctx.fillRect(part.x * gridSize, part.y * gridSize, gridSize - 1, gridSize - 1);
+                // 绘制方块边框让蛇身更有立体感
+                ctx.strokeRect(part.x * gridSize, part.y * gridSize, gridSize - 1, gridSize - 1);
+            });
+        }
+
+        // 蛇的移动逻辑
+        function advanceSnake() {
+            // 只有按下了方向键才开始移动
+            if (dx === 0 && dy === 0) return;
+
+            // 根据当前方向计算新的蛇头位置
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            // 将新头部放到数组最前面
+            snake.unshift(head);
+
+            // 检查是否吃到了食物
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                scoreElement.innerHTML = score;
+                generateFood();
+            } else {
+                // 如果没吃到食物，移除蛇尾巴（保持长度不变）
+                snake.pop();
+            }
+        }
+
+        // 随机生成食物
+        function generateFood() {
+            food = {
+                x: Math.floor(Math.random() * tileCount),
+                y: Math.floor(Math.random() * tileCount)
+            };
+            // 确保食物不会生成在蛇身上
+            snake.forEach(function isFoodOnSnake(part) {
+                if (part.x === food.x && part.y === food.y) {
+                    generateFood();
+                }
+            });
+        }
+
+        // 绘制食物
+        function drawFood() {
+            ctx.fillStyle = '#FF5252';
+            ctx.strokeStyle = '#D32F2F';
+            ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize - 1, gridSize - 1);
+            ctx.strokeRect(food.x * gridSize, food.y * gridSize, gridSize - 1, gridSize - 1);
+        }
+
+        // 判断游戏是否结束
+        function hasGameEnded() {
+            if (dx === 0 && dy === 0) return false; // 还没开始移动不判死
+
+            // 判断是否撞到自己
+            for (let i = 1; i < snake.length; i++) {
+                if (snake[i].x === snake[0].x && snake[i].y === snake[0].y) {
+                    return true;
+                }
+            }
+
+            // 判断是否撞墙
+            const hitLeftWall = snake[0].x < 0;
+            const hitRightWall = snake[0].x >= tileCount;
+            const hitToptWall = snake[0].y < 0;
+            const hitBottomWall = snake[0].y >= tileCount;
+
+            return hitLeftWall || hitRightWall || hitToptWall || hitBottomWall;
+        }
+
+        // 显示游戏结束画面
+        function showGameOver() {
+            gameEnded = true;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = 'white';
+            ctx.textAlign = 'center';
+            
+            ctx.font = 'bold 40px "Microsoft YaHei"';
+            ctx.fillText('游戏结束', canvas.width / 2, canvas.height / 2 - 20);
+            
+            ctx.font = '20px "Microsoft YaHei"';
+            ctx.fillStyle = '#aaa';
+            ctx.fillText('按 空格键 重新开始', canvas.width / 2, canvas.height / 2 + 30);
+        }
+
+        // 监听键盘事件
+        document.addEventListener('keydown', function changeDirection(event) {
+            // 防止按下方向键和空格键时浏览器滚动页面
+            if ([32, 37, 38, 39, 40].indexOf(event.keyCode) > -1) {
+                event.preventDefault();
+            }
+
+            const LEFT_KEY = 37;
+            const RIGHT_KEY = 39;
+            const UP_KEY = 38;
+            const DOWN_KEY = 40;
+            const SPACE_KEY = 32;
+
+            // W, A, S, D 键支持
+            const W_KEY = 87;
+            const A_KEY = 65;
+            const S_KEY = 83;
+            const D_KEY = 68;
+
+            const keyPressed = event.keyCode;
+
+            // 处理空格键重新开始
+            if (keyPressed === SPACE_KEY && gameEnded) {
+                resetGame();
+                return;
+            }
+
+            if (changingDirection) return; // 防止在一个 tick 内连续按两次键导致反向掉头自杀
+
+            const goingUp = dy === -1;
+            const goingDown = dy === 1;
+            const goingRight = dx === 1;
+            const goingLeft = dx === -1;
+
+            if ((keyPressed === LEFT_KEY || keyPressed === A_KEY) && !goingRight) {
+                dx = -1;
+                dy = 0;
+                changingDirection = true;
+            }
+            if ((keyPressed === UP_KEY || keyPressed === W_KEY) && !goingDown) {
+                dx = 0;
+                dy = -1;
+                changingDirection = true;
+            }
+            if ((keyPressed === RIGHT_KEY || keyPressed === D_KEY) && !goingLeft) {
+                dx = 1;
+                dy = 0;
+                changingDirection = true;
+            }
+            if ((keyPressed === DOWN_KEY || keyPressed === S_KEY) && !goingUp) {
+                dx = 0;
+                dy = 1;
+                changingDirection = true;
+            }
+        });
+
+        // 启动游戏
+        resetGame();
+    </script>
+</body>
+</html>
